@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>UMARGAM LIFE v0.2</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,Arial}#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:#0b1724e8;border:1px solid #ffffff30;border-radius:13px;padding:10px 12px;backdrop-filter:blur(9px)}
+#hud{position:fixed;inset:0;pointer-events:none}#brand{position:absolute;top:10px;left:10px}#brand b{color:#f4c56a;letter-spacing:2px}#brand small{display:block;color:#b8c7d4;font-size:10px}#stats{position:absolute;right:10px;top:10px;text-align:right;font-size:11px;line-height:1.6}
+#help{position:absolute;left:10px;bottom:10px;font-size:11px;line-height:1.5;max-width:310px}#toast{position:absolute;top:80px;left:50%;transform:translateX(-50%);opacity:0;transition:.2s;background:#111e2b;padding:10px 14px;border-radius:10px;border:1px solid #ffffff35;font-size:12px;text-align:center}#toast.show{opacity:1}
+#areaBox{position:absolute;right:10px;bottom:10px;pointer-events:auto}select,input{background:#172a3d;color:white;border:1px solid #ffffff40;border-radius:8px;padding:9px;font:inherit;max-width:145px}button{background:#e5ad52;color:#17120a;border:0;border-radius:9px;padding:11px 15px;font-weight:800;font:inherit}
+#mobile{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);gap:10px;pointer-events:auto;align-items:end}#mobile button{background:#102338eF;color:white;border:1px solid #ffffff55;width:53px;height:48px;padding:4px;font-size:18px}#mobile .stack{display:grid;gap:5px}#mobile .stack button{height:42px;font-size:12px}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#07131feF;padding:18px;pointer-events:auto}.card{width:min(480px,100%);background:#0b1724;border:1px solid #ffffff2b;border-radius:20px;padding:22px;box-shadow:0 20px 80px #0009}.card h1{margin:0;color:#f4c56a;letter-spacing:2px;font-size:clamp(25px,7vw,38px)}.card p{color:#c3d0dc;line-height:1.5;font-size:13px}.card label{display:block;margin:12px 0 5px;font-size:12px;color:#c4d1dc}.card input{width:100%;max-width:none}.card button{width:100%;margin-top:14px}.sub{font-size:11px!important;color:#9eacba!important}.hidden{display:none!important}
+#homePanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90vw);pointer-events:auto;display:none}
+@media(max-width:700px){#mobile{display:flex}#help{display:none}#areaBox{bottom:78px}#stats{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="brand" class="panel"><b>UMARGAM LIFE</b><small>Browser prototype · v0.2</small></div>
+ <div id="stats" class="panel">AREA: <b id="areaName">UMARGAM</b><br>PLAYER: <b id="playerLabel">GUEST</b><br>MODE: <b id="mode">ON FOOT</b><br>VEHICLE: <b id="vehicle">NONE</b></div>
+ <div id="help" class="panel"><b>CONTROLS</b><br>WASD: move / steer · SHIFT: run<br>E: enter / exit SUV · SPACE: handbrake<br>Mouse: look around · Click game to capture mouse<br><span style="color:#f4c56a">Map status:</span> illustrative prototype only, not verified real-world geography.</div>
+ <div id="toast"></div>
+ <div id="areaBox" class="panel"><label>Travel </label><select id="areaSelect"><option>Umargam</option><option>Mohan Nagar</option><option>Solsumba</option><option>Sanjan</option><option>Bhilad</option><option>Vapi</option></select><button id="myHomeBtn" style="padding:8px;margin-left:4px">My Home</button></div>
+ <div id="mobile"><div class="stack"><button data-key="KeyW">▲</button><div style="display:flex;gap:5px"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div><div class="stack"><button data-key="ShiftLeft">RUN</button><button id="mobileEnter">ENTER</button></div></div>
+ <div id="homePanel" class="panel">
+  <b style="color:#f4c56a">MY HOME</b><p id="homeInfo" style="font-size:13px;line-height:1.5"></p>
+  <label>House nameplate</label><input id="plateInput" maxlength="24" placeholder="e.g. Raya's Home">
+  <label>House number plate</label><input id="numberInput" maxlength="10" placeholder="e.g. U-104">
+  <button id="saveHome">SAVE NAMEPLATES</button><button id="closeHome" style="background:#31485e;color:white;width:100%;margin-top:8px">CLOSE</button>
+ </div>
+ <div id="welcome" class="overlay"><div class="card">
+  <h1>UMARGAM LIFE</h1><p>Create your in-game identity and receive a randomly assigned home.</p>
+  <label>Choose your unique display name</label><input id="nameInput" maxlength="18" autocomplete="nickname" placeholder="Enter player name">
+  <p class="sub">Prototype note: this version saves your name and home on this browser/device only. Real multi-user accounts and globally unique names require a connected online backend.</p>
+  <button id="enterGame">CREATE PLAYER & ENTER WORLD</button>
+  <p class="sub">This is a fictional game home assignment. It does not identify or claim ownership of a real private house.</p>
+ </div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.getElementById('game'),scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc6dc);scene.fog=new THREE.Fog(0x9bc6dc,85,230);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe5f5ff,0x65704c,2));const sun=new THREE.DirectionalLight(0xffedcf,2);sun.position.set(-45,75,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat={grass:new THREE.MeshStandardMaterial({color:0x668b54}),road:new THREE.MeshStandardMaterial({color:0x343b40}),line:new THREE.MeshStandardMaterial({color:0xe5d9a7}),wall:[0xd5b99a,0xc9d0c8,0xd6c9ad,0xb7c5c6,0xd1b7ad].map(color=>new THREE.MeshStandardMaterial({color})),roof:new THREE.MeshStandardMaterial({color:0x8b5141}),glass:new THREE.MeshStandardMaterial({color:0x7da8b6}),dark:new THREE.MeshStandardMaterial({color:0x20272b}),green:new THREE.MeshStandardMaterial({color:0x287b51}),gold:new THREE.MeshStandardMaterial({color:0xd8a83f}),skin:new THREE.MeshStandardMaterial({color:0xb77b55})};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);const world=new THREE.Group();scene.add(world);
+function box(p,x,y,z,sx,sy,sz,m){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+function road(x,z,w,d){box(world,x,.02,z,w,.08,d,mat.road);if(w>d){for(let a=-w/2+4;a<w/2-2;a+=8)box(world,x+a,.07,z,3,.02,.15,mat.line)}else{for(let a=-d/2+4;a<d/2-2;a+=8)box(world,x,.07,z+a,.15,.02,3,mat.line)}}
+function labelTexture(text){let c=document.createElement('canvas');c.width=512;c.height=128;let g=c.getContext('2d');g.fillStyle='#f4c56a';g.fillRect(0,0,512,128);g.fillStyle='#182431';g.font='bold 43px Arial';g.textAlign='center';g.fillText(text.slice(0,20),256,82);return new THREE.CanvasTexture(c)}
+function building(x,z,w,d,h,title,shop=false,homeId=null){let g=new THREE.Group();g.position.set(x,0,z);world.add(g);box(g,0,h/2,0,w,h,d,mat.wall[Math.abs(Math.floor(x+z))%mat.wall.length]);box(g,0,h+.12,0,w+.2,.24,d+.2,mat.roof);let front=-d/2-.04;
+ if(shop){box(g,0,h*.67,front,w*.8,h*.2,.08,mat.gold);box(g,0,h*.36,front-.02,w*.72,h*.34,.06,mat.glass)}else{box(g,-w*.22,h*.58,front-.02,w*.19,h*.23,.06,mat.glass);box(g,w*.22,h*.58,front-.02,w*.19,h*.23,.06,mat.glass);box(g,0,h*.2,front-.03,w*.2,h*.4,.08,mat.dark)}
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w*.8,5),.72),new THREE.MeshBasicMaterial({map:labelTexture(title)}));sign.position.set(0,h*.88,front-.1);g.add(sign);
+ if(homeId){const plate=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.38),new THREE.MeshBasicMaterial({map:labelTexture('HOME '+homeId)}));plate.position.set(0,1.65,front-.13);g.add(plate);g.userData.homeId=homeId;homes[homeId]=g}
+ return g}
+function tree(x,z){let g=new THREE.Group();g.position.set(x,0,z);world.add(g);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,2.2,7),new THREE.MeshStandardMaterial({color:0x765039}));trunk.position.y=1.1;g.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.2,9,7),new THREE.MeshStandardMaterial({color:0x3e7944}));crown.position.y=2.7;g.add(crown)}
+road(0,0,18,180);road(0,0,180,18);road(-55,0,12,180);road(55,0,12,180);road(0,-55,180,12);road(0,55,180,12);for(let x=-80;x<=80;x+=20)if(Math.abs(x)>8)road(x,0,5,180);for(let z=-80;z<=80;z+=20)if(Math.abs(z)>8)road(0,z,180,5);
+const homes={};let homeNo=101,labels=['KIRANA STORE','MOBILE SHOP','TEA & SNACKS','GENERAL STORE','MEDICAL','GARAGE','BAKERY','HARDWARE','FAMILY HOME','RESIDENCE'];
+for(let x=-75;x<=75;x+=15)for(let z=-75;z<=75;z+=15){if(Math.abs(x)<13||Math.abs(z)<13)continue;let isHome=(Math.abs(x+z)%3!==0);building(x+(Math.random()-.5)*1.5,z+(Math.random()-.5)*1.5,7+Math.random()*2,7+Math.random()*2,4+Math.random()*4,isHome?'RESIDENCE':labels[Math.floor(Math.random()*8)],!isHome,isHome?String(homeNo++):null)}
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*175,z=(Math.random()-.5)*175;if(Math.abs(x)>12&&Math.abs(z)>12)tree(x,z)}
+// player and car
+const player=new THREE.Group();scene.add(player);box(player,0,1.05,0,.62,.9,.38,new THREE.MeshStandardMaterial({color:0x263f70}));let head=new THREE.Mesh(new THREE.SphereGeometry(.26,12,10),mat.skin);head.position.y=1.72;player.add(head);player.position.set(2,0,3);
+const car=new THREE.Group();scene.add(car);car.position.set(5,0,7);box(car,0,.75,0,2.15,.85,4.1,mat.green);box(car,0,1.35,-.1,1.85,.65,2.15,mat.green);box(car,0,1.37,-1.22,1.65,.48,.05,mat.glass);box(car,0,1.37,1.02,1.65,.48,.05,mat.glass);
+for(let x of [-1.1,1.1])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,14),mat.dark);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);car.add(w)}
+const npcs=[];for(let i=0;i<14;i++){let n=new THREE.Group();box(n,0,.85,0,.45,.75,.3,new THREE.MeshStandardMaterial({color:[0xb84d3c,0x314f9c,0x9b7835,0x486b4d][i%4]}));let h=new THREE.Mesh(new THREE.SphereGeometry(.2,9,8),mat.skin);h.position.y=1.42;n.add(h);n.position.set((Math.random()-.5)*65,0,(Math.random()-.5)*65);n.userData={origin:n.position.clone(),phase:Math.random()*6.28};scene.add(n);npcs.push(n)}
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')toggleCar();if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
+let inCar=false,speed=0,camYaw=0,camPitch=.2,playerName='',assignedHome='';
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>el.classList.remove('show'),2200)}
+function updateHud(){document.getElementById('mode').textContent=inCar?'DRIVING':'ON FOOT';document.getElementById('vehicle').textContent=inCar?'GREEN SUV':'NONE'}
+function toggleCar(){if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(2,0,0));speed=0;toast('Exited SUV')}else if(player.position.distanceTo(car.position)<4){inCar=true;player.visible=false;toast('SUV ready — drive safely')}else toast('Walk closer to the SUV first');updateHud()}
+const centers={'Umargam':[2,3],'Mohan Nagar':[50,30],'Solsumba':[-50,35],'Sanjan':[50,-45],'Bhilad':[-50,-45],'Vapi':[0,70]};
+document.getElementById('areaSelect').onchange=e=>{let area=e.target.value,p=centers[area];(inCar?car:player).position.set(p[0],0,p[1]);document.getElementById('areaName').textContent=area.toUpperCase();toast('Entered '+area+' prototype zone')};
+function openHome(){let panel=document.getElementById('homePanel');panel.style.display='block';document.getElementById('homeInfo').textContent='Your assigned fictional game home: '+assignedHome+'. Your house assignment is saved in this browser.';document.getElementById('plateInput').value=localStorage.getItem('umargam_plate')||playerName+"'s Home";document.getElementById('numberInput').value=localStorage.getItem('umargam_number')||assignedHome}
+document.getElementById('myHomeBtn').onclick=openHome;document.getElementById('closeHome').onclick=()=>document.getElementById('homePanel').style.display='none';
+document.getElementById('saveHome').onclick=()=>{localStorage.setItem('umargam_plate',document.getElementById('plateInput').value.trim().slice(0,24));localStorage.setItem('umargam_number',document.getElementById('numberInput').value.trim().slice(0,10));toast('Your game nameplates are saved');document.getElementById('homePanel').style.display='none'};
+function startPlayer(){let nm=document.getElementById('nameInput').value.trim();if(!nm){toast('Enter a player name first');return}let saved=localStorage.getItem('umargam_player');if(saved){let data=JSON.parse(saved);if(data.name.toLowerCase()!==nm.toLowerCase()){toast('This browser already has a saved player. This demo supports one local player.');return}playerName=data.name;assignedHome=data.home}else{playerName=nm;let ids=Object.keys(homes);assignedHome='U-'+ids[Math.floor(Math.random()*ids.length)];localStorage.setItem('umargam_player',JSON.stringify({name:playerName,home:assignedHome}))}
+ document.getElementById('playerLabel').textContent=playerName.toUpperCase();document.getElementById('welcome').classList.add('hidden');toast('Welcome '+playerName+'! Your home is '+assignedHome)}
+document.getElementById('enterGame').onclick=startPlayer;
+let saved=localStorage.getItem('umargam_player');if(saved){try{let d=JSON.parse(saved);document.getElementById('nameInput').value=d.name}catch{}}
+let lastX=0;renderer.domElement.addEventListener('click',()=>{if(document.getElementById('welcome').classList.contains('hidden')&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){camYaw-=e.movementX*.0025;camPitch=Math.max(-.05,Math.min(.7,camPitch+e.movementY*.0018))}});
+function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.04),f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ if(inCar){speed+=(f>0?1:f<0?-.65:0)*dt*13;speed*=Math.pow(keys.Space?.04:.985,dt*60);speed=Math.max(-7,Math.min(22,speed));car.rotation.y-=s*dt*(.9+Math.abs(speed)*.045);car.position.x+=Math.sin(car.rotation.y)*speed*dt;car.position.z+=Math.cos(car.rotation.y)*speed*dt}
+ else{let v=keys.ShiftLeft?8.5:5.2,fw=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),rt=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));player.position.addScaledVector(fw,f*v*dt);player.position.addScaledVector(rt,s*v*dt)}
+ npcs.forEach(n=>{let p=n.userData.origin,ph=clock.elapsedTime*.4+n.userData.phase;n.position.x=p.x+Math.sin(ph)*3;n.position.z=p.z+Math.cos(ph*.8)*3});
+ let focus=inCar?car.position:player.position,yaw=camYaw+(inCar?car.rotation.y:0),dist=inCar?10:8,off=new THREE.Vector3(Math.sin(yaw)*dist,4+camPitch*4,Math.cos(yaw)*dist);camera.position.lerp(new THREE.Vector3(focus.x+off.x,focus.y+off.y,focus.z+off.z),.13);camera.lookAt(focus.x,focus.y+1.2,focus.z);renderer.render(scene,camera)}
+const clock=new THREE.Clock();frame();
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.getElementById('mobileEnter').onclick=toggleCar;
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
